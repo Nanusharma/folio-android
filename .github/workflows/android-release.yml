@@ -1,0 +1,110 @@
+name: Build & Release Signed Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PATH: ${{ runner.temp }}/folio-release.jks
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37 platform & build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" || sdkmanager "platform-tools" "platforms;android-37"
+
+      - name: Install npm dependencies and sync Capacitor Android
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Decode signing keystore from GitHub Secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing"
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/folio-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PfolioVersionCode="$VERSION_CODE" \
+            -PfolioVersionName="$VERSION_NAME" \
+            --no-daemon --stacktrace
+
+      - name: Verify APK signature and stage release asset
+        env:
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)"
+          "$APKSIGNER" verify --print-certs "$APK"
+          OUT="Folio-v${VERSION_NAME}.apk"
+          cp "$APK" "$OUT"
+          ls -lh "$OUT"
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          echo "TAG_NAME=v${VERSION_NAME}" >> "$GITHUB_ENV"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Folio-v1.0.${{ github.run_number }}-apk
+          path: ${{ env.APK_FILE }}
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: Folio v1.0.${{ github.run_number }} (Build ${{ github.run_number }})
+          body: |
+            Signed offline Android release APK for **Folio** (`com.nanusharma.folio`).
+
+            - Upstream Folio commit: `a158af032972846b8e803809348fd7e8ce88d636`
+            - Version: `1.0.${{ github.run_number }}` (`versionCode ${{ github.run_number }}`)
+            - Commit: `${{ github.sha }}`
+            - Fully offline (all web assets, fonts, three.js, pdf.js, and pdf-lib bundled inside the APK).
+          files: ${{ env.APK_FILE }}
+          generate_release_notes: true
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$KEYSTORE_PATH"

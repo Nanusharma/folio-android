@@ -1,0 +1,46 @@
+/* Android-only edge-to-edge safe-area & responsive polish.
+   Does not alter Folio's design or desktop/web appearance. */
+
+:root {
+  --t: max(env(safe-area-inset-top, 0px), var(--android-t, 0px));
+  --b: max(env(safe-area-inset-bottom, 0px), var(--android-b, 0px));
+  --l: max(env(safe-area-inset-left, 0px), var(--android-l, 0px));
+  --r: max(env(safe-area-inset-right, 0px), var(--android-r, 0px));
+}
+
+/* Keep dialogs, popovers, and panels strictly inside safe areas on notched/split-screen devices */
+#finder {
+  max-width: calc(100vw - var(--l) - var(--r) - 20px);
+}
+
+#panel {
+  max-width: calc(100vw - var(--l) - var(--r) - 20px);
+  max-height: calc(100vh - var(--t) - var(--b) - 19px);
+}
+
+.pop {
+  max-width: calc(100vw - var(--l) - var(--r) - 20px);
+  max-height: calc(100vh - var(--t) - var(--b) - 90px);
+}
+
+/* Ensure narrow split-screen / phone landscape keeps tray inside side cutouts */
+@media (max-width: 640px) {
+  #tray {
+    left: calc(var(--l) + 8px);
+    right: calc(var(--r) + 8px);
+  }
+}
+
+/* Short viewports (phones in landscape, split screen top/bottom panes) */
+@media (max-height: 460px) {
+  #bar {
+    padding-top: calc(var(--t) + 4px);
+  }
+  #tray {
+    bottom: calc(var(--b) + 4px);
+  }
+  #panel {
+    top: calc(var(--t) + 4px);
+    bottom: calc(var(--b) + 4px);
+  }
+}

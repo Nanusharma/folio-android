@@ -1,0 +1,19 @@
+{
+  "name": "folio-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline Android wrapper (Capacitor) for Folio — 3D bookshelf and reader for PDF, EPUB, TXT, and MD.",
+  "scripts": {
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
