@@ -98,7 +98,8 @@ export class Loupe {
     this.enabled = false;
     this.at = new THREE.Vector2(); // where it is (CSS px)
     this.target = new THREE.Vector2();
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
+    const msaa = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform() ? 0 : 4;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: msaa, type: THREE.UnsignedByteType });
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,

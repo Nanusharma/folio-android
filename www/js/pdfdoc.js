@@ -18,9 +18,15 @@ const DOC_OPTS = {
   CanvasFactory: Sheets,
 };
 
-export async function openPdf(bytes) {
-  // pdf.js transfers (detaches) the buffer it is given, so hand it a copy.
-  const data = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes.slice(0));
+export async function openPdf(bytes, { transfer = false } = {}) {
+  // pdf.js transfers (detaches) the buffer it is given; copy unless caller owns a disposable buffer.
+  const data = transfer
+    ? bytes instanceof Uint8Array
+      ? bytes
+      : new Uint8Array(bytes)
+    : bytes instanceof Uint8Array
+      ? bytes.slice()
+      : new Uint8Array(bytes.slice(0));
   const task = pdfjsLib.getDocument({ data, ...DOC_OPTS });
   return task.promise;
 }

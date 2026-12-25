@@ -193,8 +193,12 @@ export function makeStroke(tool, settings = inkSettings) {
 // A page's marks are drawn into a picture of it, about as fine as the page is on the screen, finer when zoomed in; the
 // page's own material then lets its paper take them (bookmats.js, `written`): graphite catches on the fibres that stand up
 // and ink creeps along them.
-const WIDE = 1600;
-const FINE = 2560;
+const _isAndroidPhone =
+  typeof window !== 'undefined' &&
+  !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) &&
+  Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 600;
+const WIDE = _isAndroidPhone ? 1024 : 1600;
+const FINE = _isAndroidPhone ? 1600 : 2560;
 
 export class InkLayer {
   constructor(bookId, pageAspect, onTexture, onDirty = null) {

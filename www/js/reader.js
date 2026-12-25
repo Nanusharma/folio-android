@@ -212,7 +212,7 @@ export class Reader {
         if (!blob) throw new Error('The PDF file for this book is missing.');
         return blob.arrayBuffer();
       })
-      .then((buf) => openPdf(buf))
+      .then((buf) => openPdf(buf, { transfer: true }))
       .then((doc) => {
         if (!this.active || this.visit !== visit) {
           doc.destroy();

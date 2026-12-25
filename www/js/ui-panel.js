@@ -247,7 +247,7 @@ export class PanelUI {
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div>
          <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div></section>
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
-         <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
+         <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p><p class="quiet" id="st-perf" hidden></p></section>
        </div>
        <div data-pane="help">${HOW}</div>`,
     );
@@ -272,6 +272,15 @@ export class PanelUI {
       setDefaultBinding(b.dataset.material);
       choose(bind, 'material', b.dataset.material);
     });
+    const perfEl = body.querySelector('#st-perf');
+    if (perfEl && app._ftBuf && app._ftBuf.length >= 5) {
+      const s = [...app._ftBuf].sort((a, b) => a - b);
+      const avg = s.reduce((a, b) => a + b, 0) / s.length;
+      const p95 = s[Math.min(s.length - 1, Math.floor(s.length * 0.95))];
+      const g = app._gapBuf && app._gapBuf.length >= 5 ? app._gapBuf.reduce((a, b) => a + b, 0) / app._gapBuf.length : avg;
+      perfEl.textContent = `Draw: ${avg.toFixed(1)} ms avg, ${p95.toFixed(1)} ms p95 (~${Math.min(120, Math.round(1000 / Math.max(1, g)))} fps)`;
+      perfEl.hidden = false;
+    }
     const { storage } = navigator;
     Promise.all([storage && storage.estimate ? storage.estimate() : null, storage && storage.persisted ? storage.persisted() : null])
       .then(([est, kept]) => {

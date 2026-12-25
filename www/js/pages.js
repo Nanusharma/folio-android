@@ -82,13 +82,17 @@ export class Pages {
   computeTexHeight() {
     const app = this.app;
     const isTouch = app.isTouch;
-    const max = Math.min(app.renderer.capabilities.maxTextureSize, isTouch ? 3072 : 4096);
+    const isPhone = !!app.isPhone;
+    const isAndroid = !!app.isAndroid;
+    const max = Math.min(app.renderer.capabilities.maxTextureSize, isPhone ? 1600 : isAndroid ? 2200 : isTouch ? 3072 : 4096);
+    const finer = isPhone ? 1.25 : isAndroid ? 1.4 : FINER;
+    const floorH = isPhone ? 1024 : isAndroid ? 1280 : 1600;
     // how high a page stands on the screen, in its pixels; an image made just that size would be blurred once more as it
     // is laid on the tilted page, so it is made finer
     const fit = this.readFit();
     const onScreen = ((this.d.Hp * fit.scale) / (2 * Math.tan((app.camera.fov * Math.PI) / 360) * fit.dist)) * app.height * app.renderer.getPixelRatio();
     // (a page alone fills the screen: finer than this it needn't be, and the images are large)
-    this.texH = Math.round(clamp(this.alone ? Math.max(onScreen * FINER, onScreen * this.alone * 1.25) : onScreen * FINER, 1600, max));
+    this.texH = Math.round(clamp(this.alone ? Math.max(onScreen * finer, onScreen * this.alone * 1.18) : onScreen * finer, floorH, max));
     this.texMax = max;
   }
 
@@ -235,6 +239,8 @@ export class Pages {
    * needs the file in memory once more, so not for the very large ones.
    */
   async moreHands() {
+    // Avoid duplicating entire PDF bytes a 3rd time in RAM on Android phones
+    if (this.app.isPhone || (this.app.isAndroid && this.meta.size > 50e6)) return;
     if (this.docs.length > 1 || this.hiring || this.meta.size > 150e6 || (navigator.hardwareConcurrency || 4) < 4) return;
     this.hiring = true;
     const { visit } = this;
@@ -300,12 +306,14 @@ export class Pages {
       for (const k of this.leafOf.keys()) for (const n of this.sidesOf(k)) keep.add(n);
       this.ink.evict(keep);
     }
-    // page images kept: this spread and two either side (each ≈ 18 MB on the GPU at an iPad's resolution)
+    // page images kept: tighter VRAM budget on Android phones/tablets
+    const isPhone = !!this.app.isPhone;
     const two = this.texH < 2700; // (one of the larger ones: that many more bytes)
-    if (this.pages.size <= (two ? 10 : 7)) return;
+    const maxKeep = isPhone ? 6 : two ? 10 : 7;
+    if (this.pages.size <= maxKeep) return;
     const l = 2 * this.s + this.d.from - 1;
-    const lo = l - (two ? 4 : 2);
-    const hi = l + (two ? 5 : 3);
+    const lo = l - (isPhone ? 2 : two ? 4 : 2);
+    const hi = l + (isPhone ? 3 : two ? 5 : 3);
     for (const [n, rec] of this.pages) {
       if ((n < lo || n > hi) && rec.tex) {
         let inUse = false;

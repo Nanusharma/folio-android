@@ -749,7 +749,8 @@ export class LeafShade {
   constructor(halfW = 24, halfH = 17) {
     this.half = new THREE.Vector2(halfW, halfH);
     this.at = new THREE.Vector4(halfW, halfH, 0, 0); // … and how far shadows slide per cm further down
-    this.target = new THREE.WebGLRenderTarget(384, 272, { samples: 4, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const msaa = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform() ? 0 : 4;
+    this.target = new THREE.WebGLRenderTarget(384, 272, { samples: msaa, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     const g = new THREE.InstancedBufferGeometry();
     this.pos = new Float32Array(MAXL * NN * 3);
     this.off = new Float32Array(MAXL * NN); // how much a point counts: what lies on its stack shades no more than the stack does

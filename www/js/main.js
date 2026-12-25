@@ -150,12 +150,18 @@ class App {
 
   // ================================================================= renderer & scene
   initRenderer() {
-    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isAndroid = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    const isPhone = isAndroid && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 600;
+    this.isAndroid = isAndroid;
+    this.isPhone = isPhone;
+    // Lower DPR & disable MSAA on mobile Adreno-class GPUs (huge fill-rate win, imperceptible at phone PPI)
+    this.dprCap = isPhone ? 1.35 : isAndroid ? 1.5 : 2;
+    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !isAndroid, alpha: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap));
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer = r;
-    this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy());
+    this.maxAniso = Math.min(isPhone ? 2 : isAndroid ? 4 : 8, r.capabilities.getMaxAnisotropy());
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); // (it comes back)
     this.canvas.addEventListener('webglcontextrestored', () => this.repaint());
   }
@@ -209,7 +215,7 @@ class App {
     this.h = h;
     this.lightRate = 30; // how often a second moving light is drawn; frame() lowers it where the device can't keep up
     this.strain = 0;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2); // (another screen, or the browser's own zoom, changes it)
+    const ratio = Math.min(window.devicePixelRatio || 1, this.dprCap || 2); // (another screen, or the browser's own zoom, changes it)
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -318,7 +324,8 @@ class App {
         tried.add(m.id);
         const blob = await store.getFile(m.id).catch(() => null);
         if (!blob) continue;
-        if (blob.size > 150e6) {
+        const maxBgBytes = this.isAndroid ? 20e6 : 150e6;
+        if (blob.size > maxBgBytes) {
           if (unsure(m) && m.pageTone) await this.judge(m, null).catch((err) => console.warn('cover', m.title, err));
           continue;
         }
@@ -1668,9 +1675,19 @@ class App {
       this.lightOnly = true;
     }
     if (this.dirty > 0) {
+      const f0 = performance.now();
       this.lastRenderT = t;
       this.dirty--;
       this.draw();
+      const ft = performance.now() - f0;
+      const ftBuf = (this._ftBuf ||= []);
+      ftBuf.push(ft);
+      if (ftBuf.length > 120) ftBuf.shift();
+      this._gapBuf ||= [];
+      if (gap > 0 && gap < 0.25) {
+        this._gapBuf.push(gap * 1000);
+        if (this._gapBuf.length > 120) this._gapBuf.shift();
+      }
     }
   }
 

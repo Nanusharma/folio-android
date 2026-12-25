@@ -255,7 +255,10 @@ export class Shelf {
       });
     }
     want.sort((a, b) => a.dist - b.dist);
-    for (const w of want.slice(0, BUILD_PER_FRAME)) this.buildModel(w.e);
+    // On Android, pause new canvas/GPU book builds during fast fling and cap at 1/frame to avoid scroll stutters
+    if (this.app.isAndroid && this.app.stage && this.app.stage.rush) return want.length > 0;
+    const perFrame = this.app.isAndroid ? 1 : BUILD_PER_FRAME;
+    for (const w of want.slice(0, perFrame)) this.buildModel(w.e);
     return want.length > 0;
   }
 

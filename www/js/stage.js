@@ -441,11 +441,18 @@ void main() {
     this.app.palette.under(u);
     u.levels.value.copy(roomLight.dome.value).divide(_day.set(...DAY.dome)).divideScalar(roomLight.dome.value.y / DAY.dome[1] || 1);
     if (!this.stale) return;
+    const isAndroid = !!this.app.isAndroid;
+    const nowMs = performance.now();
+    // During fast shelf drag on Android, throttle heavy analytic shadow rebuilds to ~20 fps
+    if (isAndroid && this.rush && nowMs - (this._lastStageMs || 0) < 50) return;
+    this._lastStageMs = nowMs;
     this.stale = false;
     const { width, height } = renderer.domElement;
     const small = this.rush ? this.coarse : this.fine;
-    const w = Math.max(64, Math.round(Math.min(720, width / 4) / (this.rush ? 2 : 1)));
-    const h = Math.max(64, Math.round((w * height) / width));
+    const baseCap = isAndroid ? (this.app.isPhone ? 256 : 384) : 720;
+    const div = isAndroid ? 6 : 4;
+    const w = Math.max(48, Math.round(Math.min(baseCap, width / div) / (this.rush ? 2 : 1)));
+    const h = Math.max(48, Math.round((w * height) / width));
     if (small.width !== w || small.height !== h) small.setSize(w, h);
     [u.tShare.value, u.tMirror.value] = small.textures;
     camera.updateMatrixWorld();
